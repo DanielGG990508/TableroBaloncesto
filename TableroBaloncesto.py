@@ -1,12 +1,16 @@
-# -*- coding: utf-8 -*-
 """
+Tablero de baloncesto con interfaz gráfica (tkinter).
+
 Autor: Daniel Garcia Garcia
-
-Descripccion: tablero de baloncesto interfaz grafica
-
-This is a temporary script file.
 """
 import tkinter as tk
+
+DURACION_PERIODO = 600  # 10 minutos en segundos
+TIEMPO_TIRO = 24  # segundos de posesión
+PERIODOS = 4
+FUENTE = ("Arial", 24)
+FUENTE_BOTON = ("Arial", 18)
+
 
 class BasketballScoreboard:
     def __init__(self, root):
@@ -15,131 +19,108 @@ class BasketballScoreboard:
 
         self.score_team_a = 0
         self.score_team_b = 0
-
-        self.time_remaining = 600  # 10 minutos en segundos
-        self.shot_clock = 24  # 24 segundos de tiempo de tiro
-
-        self.direction = "Equipo A"  # Inicialmente, la dirección es para el "Equipo A"
-
-        self.periodo=1
-
-        self.paused = False  # Variable para controlar el estado de pausa
+        self.time_remaining = DURACION_PERIODO
+        self.shot_clock = TIEMPO_TIRO
+        self.direction = "Equipo A"
+        self.periodo = 1
+        self.running = False
+        self._after_id = None  # tarea programada del cronómetro
 
         self.create_widgets()
+        self.refresh()
 
+    # --- Interfaz -------------------------------------------------------
     def create_widgets(self):
-
-        self.periodoLabel = tk.Label(self.root, text="Periodo: 1", font=("Arial", 24))
+        self.periodoLabel = tk.Label(self.root, font=FUENTE)
         self.periodoLabel.pack(pady=10)
-
-        self.label_team_a = tk.Label(self.root, text="Equipo A: 0", font=("Arial", 24))
+        self.label_team_a = tk.Label(self.root, font=FUENTE)
         self.label_team_a.pack(pady=10)
-
-        self.label_team_b = tk.Label(self.root, text="Equipo B: 0", font=("Arial", 24))
+        self.label_team_b = tk.Label(self.root, font=FUENTE)
         self.label_team_b.pack(pady=10)
-
-        self.label_time = tk.Label(self.root, text="Tiempo restante: 10:00", font=("Arial", 24))
+        self.label_time = tk.Label(self.root, font=FUENTE)
         self.label_time.pack(pady=10)
-
-        self.label_shot_clock = tk.Label(self.root, text="Tiro: 24", font=("Arial", 24))
+        self.label_shot_clock = tk.Label(self.root, font=FUENTE)
         self.label_shot_clock.pack(pady=10)
 
-        button_team_a_plus = tk.Button(self.root, text="+1", font=("Arial", 18),command=self.increment_score_team_a)
-        button_team_a_plus.pack(side=tk.LEFT, padx=10)
+        tk.Button(self.root, text="A +1", font=FUENTE_BOTON, command=lambda: self.add_points("A", 1)).pack(side=tk.LEFT, padx=10)
+        tk.Button(self.root, text="A -1", font=FUENTE_BOTON, command=lambda: self.add_points("A", -1)).pack(side=tk.LEFT, padx=10)
+        tk.Button(self.root, text="B +1", font=FUENTE_BOTON, command=lambda: self.add_points("B", 1)).pack(side=tk.RIGHT, padx=10)
+        tk.Button(self.root, text="B -1", font=FUENTE_BOTON, command=lambda: self.add_points("B", -1)).pack(side=tk.RIGHT, padx=10)
 
-        button_team_a_minus = tk.Button(self.root, text="-1", font=("Arial", 18),command=self.decrement_score_team_a)
-        button_team_a_minus.pack(side=tk.LEFT, padx=10)
-
-        button_team_b_plus = tk.Button(self.root, text="+1", font=("Arial", 18),command=self.increment_score_team_b)
-        button_team_b_plus.pack(side=tk.RIGHT, padx=10)
-
-        button_team_b_minus = tk.Button(self.root, text="-1", font=("Arial", 18),command=self.decrement_score_team_b)
-        button_team_b_minus.pack(side=tk.RIGHT, padx=10)
-
-        self.button_change_direction = tk.Button(self.root, text="Cambiar Dirección", font=("Arial", 18),command=self.change_direction)
+        self.button_change_direction = tk.Button(self.root, font=FUENTE_BOTON, command=self.change_direction)
         self.button_change_direction.pack(pady=10)
-
-        self.button_start_time = tk.Button(self.root, text="Iniciar Tiempo", font=("Arial", 18),command=self.start_pause_timer)
+        tk.Button(self.root, text="Reiniciar tiro (24)", font=FUENTE_BOTON, command=self.reset_shot_clock).pack(pady=10)
+        self.button_start_time = tk.Button(self.root, text="Iniciar Tiempo", font=FUENTE_BOTON, command=self.start_pause_timer)
         self.button_start_time.pack(pady=10)
 
-
-    def start(self):
-        self.change_periodo()
-        self.update_direction()
-        self.root.mainloop()
-    #INCREMENTO DE PUNTAJE EQUIPOS
-    def increment_score_team_a(self):
-        self.score_team_a += 1
-        self.update_scoreboard()
-
-    def increment_score_team_b(self):
-        self.score_team_b += 1
-        self.update_scoreboard()
-
-    #DECREMENTO DE PUNTAJE EQUIPOS
-    def decrement_score_team_a(self):
-        if self.score_team_a > 0:
-            self.score_team_a -= 1
-            self.update_scoreboard()
-
-    def decrement_score_team_b(self):
-        if self.score_team_b > 0:
-            self.score_team_b -= 1
-            self.update_scoreboard()
-    #ACTUALIZACION DE SCORE
-    def update_scoreboard(self):
+    def refresh(self):
+        minutes, seconds = divmod(self.time_remaining, 60)
+        self.periodoLabel.config(text=f"Periodo: {self.periodo}")
         self.label_team_a.config(text=f"Equipo A: {self.score_team_a}")
         self.label_team_b.config(text=f"Equipo B: {self.score_team_b}")
-
-    #DIRECCION DEL PARTIDO
-    def change_direction(self):
-        if self.direction == "Equipo A":
-            self.direction = "Equipo B"
-        else:
-            self.direction = "Equipo A"
-        self.update_direction()
-    def update_direction(self):
+        self.label_time.config(text=f"Tiempo restante: {minutes:02d}:{seconds:02d}")
+        self.label_shot_clock.config(text=f"Tiro: {self.shot_clock}")
         self.button_change_direction.config(text=f"Cambiar Dirección ({self.direction})")
 
-    #PERIODO EN CURSO
-    def change_periodo(self):
-        if self.time_remaining==0:
-            self.periodo +=1
-            self.periodoLabel.config(text=f"periodo ({self.periodo})")
-    #     self.update_periodo()
-    # def update_periodo(self):
-    #     self.config(text=f"Cambiar Dirección ({self.periodo})")
+    # --- Marcador -------------------------------------------------------
+    def add_points(self, equipo, puntos):
+        if equipo == "A":
+            self.score_team_a = max(0, self.score_team_a + puntos)
+        else:
+            self.score_team_b = max(0, self.score_team_b + puntos)
+        self.refresh()
 
-    #FUNCIONES PARA EL CRONOMETRO GLOBAL DEL PERIODO
+    def change_direction(self):
+        self.direction = "Equipo B" if self.direction == "Equipo A" else "Equipo A"
+        self.reset_shot_clock()
+
+    def reset_shot_clock(self):
+        self.shot_clock = TIEMPO_TIRO
+        self.refresh()
+
+    # --- Cronómetro -----------------------------------------------------
     def start_pause_timer(self):
-        if self.button_start_time["text"] == "Iniciar Tiempo" or self.button_start_time["text"] == "Reanudar Tiempo":
-            self.button_start_time["text"] = "Pausa"
-            self.resume_timer()
-        elif self.button_start_time["text"] == "Pausa":
-            self.button_start_time["text"] = "Reanudar Tiempo"
-            self.paused = True  # Pausar el decremento
+        if self.running:
+            self.running = False
+            if self._after_id is not None:
+                self.root.after_cancel(self._after_id)
+                self._after_id = None
+            self.button_start_time.config(text="Reanudar Tiempo")
+        else:
+            self.running = True
+            self.button_start_time.config(text="Pausa")
+            self._after_id = self.root.after(1000, self.tick)
 
-    def update_time(self):
-        if not self.paused:  # Continuar solo si no está en pausa
-            minutes = self.time_remaining // 60
-            seconds = self.time_remaining % 60
-            time_str = f"{minutes:02d}:{seconds:02d}"
-            self.label_time.config(text=f"Tiempo restante: {time_str}")
+    def tick(self):
+        """Avanza un segundo el reloj del periodo y el de tiro."""
+        self._after_id = None
+        if not self.running:
+            return
+        self.time_remaining -= 1
+        self.shot_clock = max(0, self.shot_clock - 1)
+        if self.time_remaining <= 0:
+            self.end_period()
+        else:
+            self._after_id = self.root.after(1000, self.tick)
+        self.refresh()
 
-            if self.time_remaining > 0:
-                self.time_remaining -= 1
-                self.root.after(1000, self.update_time)  # Llamar recursivamente
-            else:
-                self.button_start_time["text"] == "Iniciar Tiempo"
-                self.time_remaining=600
+    def end_period(self):
+        self.running = False
+        self.time_remaining = DURACION_PERIODO
+        self.shot_clock = TIEMPO_TIRO
+        if self.periodo < PERIODOS:
+            self.periodo += 1
+            self.button_start_time.config(text="Iniciar Tiempo")
+        else:
+            self.time_remaining = 0
+            self.button_start_time.config(text="Partido terminado", state=tk.DISABLED)
 
-    def resume_timer(self):
-        self.paused = False  # Reanudar el decremento
-        self.update_time()  # Reiniciar la actualización del tiempo
 
-    def stop_timer(self):
-        self.paused = True  # Detener el decremento
+def main():
+    root = tk.Tk()
+    BasketballScoreboard(root)
+    root.mainloop()
 
-root = tk.Tk()
-scoreboard = BasketballScoreboard(root)
-scoreboard.start()
+
+if __name__ == "__main__":
+    main()
